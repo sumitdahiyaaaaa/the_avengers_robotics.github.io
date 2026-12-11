@@ -20,6 +20,7 @@ OUTPUT_FOLDER.mkdir(exist_ok=True)
 
 
 def load_annotations():
+    """Load pedestrian annotations for all dataset images."""
     annotations = {}
 
     with open("groundTruth.txt", "r") as file:
@@ -46,6 +47,7 @@ def load_annotations():
 
 
 def calculate_iou(a, b):
+    """Calculate the overlap between two bounding boxes."""
     x1 = max(a[0], b[0])
     y1 = max(a[1], b[1])
     x2 = min(a[2], b[2])
@@ -72,10 +74,12 @@ def calculate_iou(a, b):
 
 
 def detect_people(image):
+    """Identify candidate warm regions using intensity thresholding."""
     gray = cv2.cvtColor(
         image, cv2.COLOR_BGR2GRAY
     )
 
+    # Enhance contrast before thresholding.
     enhanced = cv2.equalizeHist(gray)
 
     blurred = cv2.GaussianBlur(
@@ -109,6 +113,7 @@ def detect_people(image):
 
 
 def evaluate(predictions, labels):
+    """Match predictions to labels and calculate TP, FP and FN."""
     matches = []
 
     for i, prediction in enumerate(predictions):
@@ -118,6 +123,7 @@ def evaluate(predictions, labels):
             if iou >= IOU_THRESHOLD:
                 matches.append((iou, i, j))
 
+    # Prioritize matches with the highest IoU.
     matches.sort(reverse=True)
 
     matched_predictions = set()
@@ -141,6 +147,7 @@ def evaluate(predictions, labels):
 
 
 def main():
+    """Evaluate the thermal dataset and export performance results."""
     annotations = load_annotations()
 
     total_tp = 0
@@ -210,11 +217,13 @@ def main():
             f"{filename}: TP={tp}, FP={fp}, FN={fn}"
         )
 
+    # Calculate aggregate precision across all evaluated images.
     overall_precision = (
         total_tp / (total_tp + total_fp)
         if total_tp + total_fp > 0 else 0
     )
 
+    # Calculate aggregate recall across all evaluated images.
     overall_recall = (
         total_tp / (total_tp + total_fn)
         if total_tp + total_fn > 0 else 0

@@ -3,6 +3,7 @@ import csv
 from pathlib import Path
 import cv2
 
+# Detection parameters used by the rescue prototype.
 THRESHOLD = 200
 MIN_AREA = 30
 MAX_AREA = 1000
@@ -10,7 +11,9 @@ MIN_RATIO = 1.2
 
 
 def detect_candidates(frame):
+    """Identify candidate warm regions for operator review."""
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    # Enhance contrast to distinguish bright thermal regions.
     enhanced = cv2.equalizeHist(gray)
     blurred = cv2.GaussianBlur(enhanced, (5, 5), 0)
     _, mask = cv2.threshold(blurred, THRESHOLD, 255, cv2.THRESH_BINARY)
@@ -18,9 +21,11 @@ def detect_candidates(frame):
     boxes = []
     for contour in contours:
         area = cv2.contourArea(contour)
+        # Reject regions outside the acceptable size range.
         if area < MIN_AREA or area > MAX_AREA:
             continue
         x, y, w, h = cv2.boundingRect(contour)
+        # Filter regions using their height-to-width ratio.
         if h / max(w, 1) < MIN_RATIO:
             continue
         boxes.append((x, y, w, h))
@@ -28,6 +33,7 @@ def detect_candidates(frame):
 
 
 def draw_frame(frame, filename, index, total, boxes, scale=2):
+    """Render detection boxes and operator status information."""
     display = cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_NEAREST)
     h, w = display.shape[:2]
     top = 74
@@ -44,6 +50,7 @@ def draw_frame(frame, filename, index, total, boxes, scale=2):
 
 
 def main():
+    """Process thermal frames and generate demonstration outputs."""
     parser = argparse.ArgumentParser(description='Thermal candidate detection live demo and MP4 export')
     parser.add_argument('--mode', choices=['live', 'video', 'both'], default='both')
     parser.add_argument('--fps', type=float, default=2.0)
@@ -52,6 +59,7 @@ def main():
     args = parser.parse_args()
     if args.fps <= 0:
         parser.error('--fps must be positive')
+    # Load prerecorded thermal frames in sequential order.
     frames = sorted(args.input.glob('img_*.bmp'))
     if not frames:
         parser.error(f'No img_*.bmp files found in {args.input.resolve()}')
@@ -115,6 +123,7 @@ def main():
                         break
                 except cv2.error as error:
                     raise RuntimeError('Live window failed. Try --mode video on a headless system.') from error
+    # Release resources and save the detection log.
     finally:
         if writer is not None:
             writer.release()

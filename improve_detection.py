@@ -18,6 +18,8 @@ IOU_THRESHOLD = 0.3
 BASELINE_PRECISION = 74 / (74 + 643)
 BASELINE_RECALL = 74 / (74 + 17)
 
+# Each configuration contains threshold, minimum area,
+# maximum area and minimum height-to-width ratio.
 # Try several detection configurations
 CONFIGS = [
     (160, 10, 10000, 0.0),
@@ -32,6 +34,7 @@ CONFIGS = [
 
 
 def load_annotations():
+    """Load ground-truth bounding boxes for dataset images."""
     annotations = {}
 
     with open(GROUND_TRUTH) as file:
@@ -56,6 +59,7 @@ def load_annotations():
 
 
 def iou(a, b):
+    """Calculate Intersection over Union between two boxes."""
     x1 = max(a[0], b[0])
     y1 = max(a[1], b[1])
     x2 = min(a[2], b[2])
@@ -82,12 +86,14 @@ def iou(a, b):
 
 
 def detect(image, config):
+    """Detect candidate regions using configurable filters."""
     threshold, min_area, max_area, min_ratio = config
 
     gray = cv2.cvtColor(
         image, cv2.COLOR_BGR2GRAY
     )
 
+    # Improve image contrast before thresholding.
     enhanced = cv2.equalizeHist(gray)
 
     blurred = cv2.GaussianBlur(
@@ -110,11 +116,13 @@ def detect(image, config):
     for contour in contours:
         area = cv2.contourArea(contour)
 
+        # Reject regions outside the configured size range.
         if area < min_area or area > max_area:
             continue
 
         x, y, w, h = cv2.boundingRect(contour)
 
+        # Use the height-to-width ratio to filter candidate shapes.
         ratio = h / max(w, 1)
 
         if ratio < min_ratio:
@@ -128,6 +136,7 @@ def detect(image, config):
 
 
 def evaluate(predictions, labels):
+    """Evaluate predictions using one-to-one IoU matching."""
     possible = []
 
     for i, pred in enumerate(predictions):
@@ -137,6 +146,7 @@ def evaluate(predictions, labels):
             if score >= IOU_THRESHOLD:
                 possible.append((score, i, j))
 
+    # Prioritize matches with the highest IoU scores.
     possible.sort(reverse=True)
 
     used_predictions = set()
@@ -157,6 +167,7 @@ def evaluate(predictions, labels):
 
 
 def main():
+    """Optimize detection parameters and evaluate held-out images."""
     annotations = load_annotations()
 
     # Use first 15 images for development.
@@ -181,6 +192,7 @@ def main():
 
     results = []
 
+    # Evaluate each configuration on the development dataset.
     for config in CONFIGS:
         tp = fp = fn = 0
 
